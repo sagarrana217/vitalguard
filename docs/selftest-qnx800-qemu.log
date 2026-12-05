@@ -1,0 +1,140 @@
+== VitalGuard self-test on QNX vitalguard 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+-- bring-up
+  PASS  pump idle after boot
+  PASS  supervisor healthy
+-- dose-error reduction
+  PASS  rejected: /data/home/root/vitalguard/bin/vgctl start heparin 75 50
+  PASS  rejected: /data/home/root/vitalguard/bin/vgctl start heparin 45 50
+  PASS  rejected: /data/home/root/vitalguard/bin/vgctl start unobtainium 5 5
+  PASS  accepted: sh -c echo 'start heparin 25 50' > /dev/vitalguard/ctl
+  PASS  infusion running
+  PASS  rejected: /data/home/root/vitalguard/bin/vgctl rate 60
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl rate 45 confirm
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl rate 25
+  PASS  volume delivered: 0.0210 mL
+-- UI server crash must not affect the infusion
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault kill-ui
+  PASS  still RUNNING after UI crash
+  PASS  UI server restarted
+-- controller crash (NULL dereference)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault crash
+  PASS  pump held in ALARM
+  PASS  CTRL_RESTART alarm latched
+  PASS  mechanism safe-latched
+  PASS  controller restored its state
+        inject->safe: 901 us, ctrl back online: 28975 us
+  PASS  accounting preserved (0.0210 -> 0.0351 mL)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl ack
+  PASS  ack -> PAUSED
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl resume
+  PASS  resumed
+  PASS  safe latch released
+-- controller hang (infinite loop at RT priority)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault hang
+  PASS  watchdog caught the hang
+  PASS  pump held in ALARM
+        inject->safe: 19881 us (watchdog 20 ms)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl ack
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl resume
+  PASS  resumed after hang
+-- downstream occlusion
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault occlude
+  PASS  occlusion detected
+        rate-aware slope criterion at t=10.80 s
+  PASS  trapped pressure relieved by back-off (6.0 mmHg)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault unocclude
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl ack
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl resume
+  PASS  resumed after occlusion
+-- air in line
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault air
+  PASS  air bubble detected
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault clear
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl ack
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl resume
+-- motor stall
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault stall
+  PASS  stall detected as volume deviation
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault unstall
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl ack
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl resume
+  PASS  resumed after stall
+-- determinism under CPU overload (SCHED_FIFO 40 hog on every CPU, 5 s)
+        baseline: 2 overruns / 5014 cycles;  overload: 13 overruns / 4995 cycles
+        jitter: avg 32.2 p99<=256 max 5247.9
+  PASS  control loop kept its rate under overload (4995 cycles in ~5 s)
+  PASS  overruns under overload below 5% (13/4995)
+  PASS  infusion unaffected by overload
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl stop
+-- restart budget (3 controller failures per 60 s)
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault crash
+  PASS  third failure restarted
+  PASS  controller back after third failure
+  PASS  accepted: /data/home/root/vitalguard/bin/vgctl fault crash
+  PASS  4th failure: supervisor refuses further restarts
+  PASS  pump held in safe state, service required
+./vg_selftest.sh[148]: 13/run_demo.sh: cannot execute - No such file or directory
+
+== 59 passed, 0 failed
+selftest_exit=0
+---EVENTS
+     7.159  ctrl  INFO cmd 4 -> resumed (RUNNING)
+     7.159  ctrl  INFO state PAUSED -> RUNNING
+     7.176  ctrl  INFO cmd 7 -> fault accepted
+     7.176  ctrl  CRIT FAULT: RT thread entering infinite loop at prio 60
+     7.195  plant CRIT SAFE STATE engaged: motor off, line clamped (reason 2)
+     7.195  sup   CRIT controller hang detected: pump SAFE 19881 us after fault injection (detect->safe 70 us)
+     7.195  sup   CRIT controller missed heartbeat for 20 ms: killing pid 15503386
+     7.195  sup   WARN controller pid 15503386 gone; respawning with state recovery
+     7.196  sup   INFO spawned vg_ctrl pid 15839258 (recover)
+     7.198  ctrl  WARN recovered infusion state: 0.0352 mL delivered, holding for ACK
+     7.198  sup   INFO controller back online 3.3 ms after detection; infusion held until clinician ACK
+     7.198  ctrl  INFO RT loop 1000 Hz at SCHED_FIFO 60 (recovered state, holding in ALARM)
+     8.213  ctrl  INFO cmd 6 -> acknowledged; PAUSED
+     8.213  ctrl  INFO state ALARM -> PAUSED
+     8.214  plant INFO safe state released by acknowledged controller
+     8.217  ctrl  INFO cmd 4 -> resumed (RUNNING)
+     8.217  ctrl  INFO state PAUSED -> RUNNING
+    12.230  plant WARN mechanism fault injected: occlude
+    13.948  ctrl  CRIT ALARM OCCLUSION (slope criterion, 32 mmHg, slope 14.8 mmHg/s)
+    13.948  ctrl  INFO state RUNNING -> ALARM
+    17.280  plant WARN mechanism fault injected: unocclude
+    17.283  ctrl  INFO cmd 6 -> acknowledged; PAUSED
+    17.283  ctrl  INFO state ALARM -> PAUSED
+    17.286  ctrl  INFO cmd 4 -> resumed (RUNNING)
+    17.286  ctrl  INFO state PAUSED -> RUNNING
+    17.296  plant WARN mechanism fault injected: air
+    17.547  ctrl  CRIT ALARM AIR_IN_LINE
+    17.547  ctrl  INFO state RUNNING -> ALARM
+    18.317  plant WARN mechanism fault injected: clear
+    18.321  ctrl  INFO cmd 6 -> acknowledged; PAUSED
+    18.321  ctrl  INFO state ALARM -> PAUSED
+    18.324  ctrl  INFO cmd 4 -> resumed (RUNNING)
+    18.324  ctrl  INFO state PAUSED -> RUNNING
+    18.328  plant WARN mechanism fault injected: stall
+    21.265  ctrl  CRIT ALARM VOLUME_DEVIATION
+    21.265  ctrl  INFO state RUNNING -> ALARM
+    21.368  plant WARN mechanism fault injected: unstall
+    21.372  ctrl  INFO cmd 6 -> acknowledged; PAUSED
+    21.372  ctrl  INFO state ALARM -> PAUSED
+    21.375  ctrl  INFO cmd 4 -> resumed (RUNNING)
+    21.375  ctrl  INFO state PAUSED -> RUNNING
+    31.436  ctrl  INFO cmd 5 -> stopped
+    31.436  ctrl  INFO state RUNNING -> IDLE
+    31.439  ctrl  INFO cmd 8 -> fault accepted
+    31.439  ctrl  CRIT FAULT: dereferencing NULL (simulated software defect)
+    31.439  plant CRIT SAFE STATE engaged: motor off, line clamped (reason 1)
+    31.439  sup   CRIT controller crash detected: pump SAFE 240 us after fault injection (detect->safe 8 us)
+    31.439  sup   CRIT controller took fatal signal 11: killing pid 15839258 (not waiting for the core dump)
+    31.464  sup   WARN controller pid 15839258 gone; respawning with state recovery
+    31.465  sup   INFO spawned vg_ctrl pid 16756762 (recover)
+    31.466  ctrl  WARN recovered infusion state: 0.1345 mL delivered, holding for ACK
+    31.467  sup   INFO controller back online 27.8 ms after detection; infusion held until clinician ACK
+    31.467  ctrl  INFO RT loop 1000 Hz at SCHED_FIFO 60 (recovered state, holding in ALARM)
+    32.472  ctrl  INFO cmd 8 -> fault accepted
+    32.472  ctrl  CRIT FAULT: dereferencing NULL (simulated software defect)
+    32.472  plant CRIT SAFE STATE engaged: motor off, line clamped (reason 1)
+    32.472  sup   CRIT controller crash detected: pump SAFE 720 us after fault injection (detect->safe 7 us)
+    32.472  sup   CRIT controller took fatal signal 11: killing pid 16756762 (not waiting for the core dump)
+    32.499  sup   WARN controller pid 16756762 gone; respawning with state recovery
+    32.500  sup   CRIT restart budget exhausted (3/60 s): pump held in SAFE state, service required
