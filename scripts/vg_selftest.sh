@@ -126,14 +126,14 @@ O0=$(field overruns); C0=$(field cycles); sleep 5
 O1=$(field overruns); C1=$(field cycles)
 $BIN/vg_hog -p 40 -s 5 >/dev/null
 O2=$(field overruns); C2=$(field cycles)
-NB=$((C1 - C0)); DB=$((O1 - O0)); N=$((C2 - C1)); D=$((O2 - O1))
-echo "        baseline: $DB overruns / $NB cycles;  overload: $D overruns / $N cycles"
+NB=$((C1 - C0)); DB=$((O1 - O0)); N=$((C2 - C1)); DO=$((O2 - O1))
+echo "        baseline: $DB overruns / $NB cycles;  overload: $DO overruns / $N cycles"
 echo "        jitter: $(field jitter_us)"
 # The RT loop (FIFO 60) cannot be preempted by the hog (FIFO 40) inside QNX.
 # On a VM the host hypervisor can still deschedule busy vCPUs, so the hard
 # requirement is that the loop keeps its rate; the overrun rate is reported.
 [ "$N" -ge 4500 ] && ok "control loop kept its rate under overload ($N cycles in ~5 s)"                   || bad "control loop starved under overload ($N cycles)"
-[ $((D * 20)) -le "$N" ] && ok "overruns under overload below 5% ($D/$N)"                          || bad "overruns under overload above 5% ($D/$N)"
+[ $((DO * 20)) -le "$N" ] && ok "overruns under overload below 5% ($DO/$N)"                          || bad "overruns under overload above 5% ($DO/$N)"
 wait_for state RUNNING 1 "infusion unaffected by overload"
 
 expect_ok $BIN/vgctl stop

@@ -1,0 +1,66 @@
+=== Project name ===
+VitalGuard
+
+=== Elevator pitch (max 200 chars) ===
+An infusion pump controller for QNX 8.0 that keeps the patient safe when its own software crashes or hangs. The pump stops in under a millisecond and the dose count stays correct.
+
+=== Built with (tags) ===
+c, qnx, qnx-neutrino, qemu, posix, make
+
+=== Try it out links ===
+https://github.com/sagarrana217/vitalguard
+
+=== Video demo link ===
+https://youtu.be/vyKQazPoPp4
+
+=== About the project ===
+
+## Inspiration
+
+Infusion pumps push drugs like insulin and heparin straight into a patient's vein, and software bugs in pumps have hurt people. In a lot of pump firmware everything runs in one big loop, so a bug in the screen code can take down the motor control too. QNX is a microkernel where every part runs as its own process, so I wanted to see how a pump would look if it was built around that from day one.
+
+## What it does
+
+VitalGuard runs a simulated syringe pump on QNX 8.0 as four separate processes:
+
+- a 1 kHz real-time controller that does the dosing and all the safety checks
+- a mechanism process for the motor, sensors and clamp
+- a resource manager, so the pump shows up as /dev/vitalguard/status and /dev/vitalguard/ctl (you can literally cat and echo to it)
+- a supervisor at the highest priority that starts and watches everything
+
+It has a drug library with hard and soft limits, occlusion detection, air-in-line and motor stall detection, and alarms that stay on until a nurse acknowledges them.
+
+The part I care about most is what happens when things break. If the controller crashes, the supervisor stops the pump, restarts the controller, and the new one picks up the exact delivered volume from shared memory. If the controller gets stuck in a loop, a watchdog catches it within 20 ms. If the UI process is killed, the infusion just keeps going. If the controller fails four times in a minute, the supervisor gives up and keeps the pump stopped until it's serviced.
+
+Numbers from QNX 8.0 running in QEMU:
+
+- crash to pump stopped: 190 to 900 microseconds
+- hang caught by the watchdog: about 20 ms
+- controller back up after a crash: about 30 ms
+- control loop jitter: about 32 microseconds on average
+- blocked line at 25 mL/h detected in 1.7 s
+- on-target self test: 59 out of 59 checks pass
+
+## How I built it
+
+Everything is in C. The safety logic is plain C with no OS calls, so I could unit test it on my laptop first (72 tests). The QNX side uses message passing between the processes, timer pulses for the 1 kHz loop, the kernel's disconnect pulse to notice when a process dies, a resource manager for the device files, and slog2 for logging. I built it with qcc from SDP 8.0 and ran it on a QNX 8.0 image made with mkqnximage, under QEMU in WSL.
+
+## Challenges I ran into
+
+The first time I crashed the controller on the real target, it took 20 ms to notice instead of under 1 ms. It turned out QNX's dumper holds a crashed process while it writes the core file, so the kernel's "this process is gone" message showed up late. I fixed it by having the controller send the supervisor a pulse from its crash signal handler.
+
+Priority inheritance also caught me out. A QNX server runs at its client's priority, which is great between the controller and the motor process, but if the real-time thread answered UI messages it would drop to UI priority. So the real-time loop has its own private channel, and UI commands go through a small mailbox it checks every cycle without blocking.
+
+Detecting a blocked line at very low flow rates was hard too. At 1 mL/h the pressure takes minutes to reach the alarm limit, so I added a second check on how fast the pressure is rising, scaled to the flow rate.
+
+## Accomplishments that I'm proud of
+
+A crash or hang never leaves the motor running, and the dose count is still right afterwards. Killing the UI doesn't affect the infusion at all.
+
+## What I learned
+
+How much QNX gives you for free when you split things into processes: pulses for events, a free death notification when a process dies, and priority that travels with messages.
+
+## What's next for VitalGuard
+
+Run it on a Raspberry Pi with a real stepper motor and pressure sensor, use adaptive partitioning to cap how much CPU the UI can take, and lock each process down with a QNX security policy.

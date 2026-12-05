@@ -2,6 +2,8 @@
 
 **QNX Global Hackathon 2026 · Category: Robotics & Medical** · Author: **Sagar Rana** · License: MIT
 
+**Demo video (2:36, recorded live on QNX 8.0 in QEMU):** https://youtu.be/vyKQazPoPp4
+
 VitalGuard is a syringe infusion pump controller built for the QNX Neutrino 8.0
 microkernel. Each part of the pump is its own process: the real-time control loop,
 the pump mechanism driver, the clinician-facing resource manager and a safety
