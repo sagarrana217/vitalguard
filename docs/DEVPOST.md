@@ -5,7 +5,7 @@
 **Category:** Robotics & Medical
 **Also eligible for:** Best Use of QNX-specific Technologies (bonus)
 **Built with:** C11, QNX Neutrino 8.0, QNX SDP 8.0 (qcc), QEMU, message passing, pulses, resource managers, slog2, POSIX shm
-**Repo:** https://github.com/<user>/vitalguard  ·  **Video:** https://youtu.be/<id>
+**Repo:** https://github.com/sagarrana217/vitalguard  ·  **Video:** https://youtu.be/<id>
 
 ---
 
